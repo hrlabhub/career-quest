@@ -420,6 +420,28 @@ details h4{font-size:13px;font-weight:500;margin:12px 0 4px;color:var(--ink-soft
 .pass-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sup-link{align-self:flex-start;padding:0;text-align:left}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* v0.11 — floating 3D passport card (screen only) */
+.pass-stage{perspective:1000px;width:min(100%,290px);margin:6px auto 10px;filter:drop-shadow(0 22px 22px rgba(0,0,0,.5)) drop-shadow(0 0 18px rgba(57,184,165,.25))}
+.pass-stage .pass-frame{width:100%;transform-style:preserve-3d;animation:passFloat 6s ease-in-out infinite;will-change:transform;touch-action:pan-y}
+.pass-stage.tilt .pass-frame{animation:none;transform:translateY(-6px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .08s linear}
+.pass-shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.28) 46%,rgba(247,201,72,.18) 52%,transparent 66%);background-size:250% 250%;background-position:var(--mx,30%) 50%;mix-blend-mode:screen;animation:passShine 6s ease-in-out infinite}
+.pass-stage.tilt .pass-shine{animation:none}
+@keyframes passFloat{0%,100%{transform:translateY(0) rotateX(7deg) rotateY(-10deg)}50%{transform:translateY(-12px) rotateX(-5deg) rotateY(10deg)}}
+@keyframes passShine{0%,100%{background-position:15% 50%}50%{background-position:85% 50%}}
+/* v0.11 — city stamp */
+.stampfx{position:fixed;inset:0;z-index:60;display:grid;place-items:center;perspective:700px;background:rgba(8,14,26,0);animation:stBg 1.9s ease forwards;cursor:pointer}
+.stampfx .st{position:relative;width:210px;height:210px;display:grid;place-items:center;transform-style:preserve-3d;animation:stDrop 1.9s cubic-bezier(.2,.8,.2,1) forwards}
+.stampfx .st b{position:absolute;inset:0;border-radius:50%;border:6px double var(--sc,#F7C948);background:radial-gradient(circle,rgba(14,22,38,.92) 58%,rgba(14,22,38,.75));box-shadow:0 0 0 3px rgba(14,22,38,.9),0 0 30px var(--sc,#F7C948)}
+.stampfx .st span{position:relative;max-width:160px;text-align:center;font:800 13px var(--font);letter-spacing:.18em;color:var(--sc,#F7C948);text-transform:uppercase;line-height:1.35;transform:rotate(-12deg)}
+.stampfx .st span strong{display:block;font-size:21px;line-height:1.1;letter-spacing:.03em;color:#fff;margin:6px 0}
+.stampfx .ring{position:absolute;width:210px;height:210px;border-radius:50%;border:3px solid var(--sc,#F7C948);opacity:0;animation:stRing .7s ease-out .55s forwards}
+.stampfx .px{position:absolute;width:10px;height:10px;background:var(--sc,#F7C948);opacity:0;animation:stPx .8s ease-out .55s forwards}
+@keyframes stBg{0%{background:rgba(8,14,26,0)}15%,70%{background:rgba(8,14,26,.55)}100%{background:rgba(8,14,26,0)}}
+@keyframes stDrop{0%{transform:translateZ(520px) rotateX(55deg) rotateZ(-30deg);opacity:0}28%{transform:translateZ(260px) rotateX(35deg) rotateZ(-18deg);opacity:1}38%{transform:translateZ(0) rotateX(0) rotateZ(-12deg) scale(1.12,.86);opacity:1}46%{transform:translateZ(0) rotateZ(-12deg) scale(.96,1.04);opacity:1}54%,74%{transform:translateZ(0) rotateZ(-12deg) scale(1);opacity:1}100%{transform:translate(34vw,-40vh) rotateZ(10deg) scale(.18);opacity:0}}
+@keyframes stRing{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.9);opacity:0}}
+@keyframes stPx{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(var(--dr));opacity:0}}
+@media (prefers-reduced-motion:reduce){.pass-stage .pass-frame,.pass-shine{animation:none}.stampfx,.stampfx .st,.stampfx .ring,.stampfx .px{animation-duration:.01s}}
 </style>
 </head>
 <body>
@@ -812,7 +834,7 @@ details h4{font-size:13px;font-weight:500;margin:12px 0 4px;color:var(--ink-soft
       <div class="count" data-i18n="passEyebrow"></div>
       <h2 id="pass-title"></h2>
       <p data-i18n="passLead"></p>
-      <div class="pass-frame"><img id="pass-img" alt="Nexplorer Passport" hidden><div class="pulse" id="pass-wait"></div></div>
+      <div class="pass-stage" id="pass-stage"><div class="pass-frame" id="pass-card"><img id="pass-img" alt="Nexplorer Passport" hidden><div class="pulse" id="pass-wait"></div><i class="pass-shine" aria-hidden="true"></i></div></div>
       <p class="muted" data-i18n="passHint"></p>
       <button class="btn" id="pass-save" data-i18n="passSave"></button>
       <p class="muted" id="pass-report-note"></p>
@@ -1812,7 +1834,7 @@ function mvRender(keep){
   page.textContent="";act.disabled=false;act.className="btn";
   if(v.v==="city"){
     var c=M.city[v.id];art=8+MV_KEYS.indexOf(c.art);veil="";
-    if(M.visited.indexOf(c.cityId)<0){M.visited.push(c.cityId);mvTouch();Sound.sfx("cp");toast(t("mvStamp",{c:c.name}))}
+    if(M.visited.indexOf(c.cityId)<0){M.visited.push(c.cityId);mvTouch();Sound.sfx("cp");stampFx(c)}
     page.appendChild(mvHero(210,t("mvCityOf",{f:mvL(c,"field")}),c.name,mvL(c,"desc")));
     if(!M.top3.length)body.appendChild(awEl("div","note",t("mvNoAw")));
     M.content.orgs.filter(function(o){return o.cityId===c.cityId}).forEach(function(o){
@@ -1970,7 +1992,7 @@ ncSpark:"Spark-mu",ncBag:"Isi ranselmu",
 passEyebrow:"Nexplorer Passport",passTitle:"Perjalanan selesai, {n}",passLead:"Ini ringkasan perjalananmu. Simpan atau bagikan.",passWait:"Mencetak Passport…",
 passHint:"Kalau tombol simpan tidak berjalan, tekan lama gambar untuk menyimpannya.",passSave:"Simpan gambar",passShare:"Bagikan Passport",passSaved:"Gambar disimpan",
 passReport:"Kirim ulang laporan ke email",passReportN:"Kirim ulang laporan ({n} tersisa)",passReportNone:"Batas kirim ulang tercapai",
-passSent:"Laporan lengkap sudah dikirim ke {e}.",passQueued:"Kuota email hari ini penuh. Laporanmu akan dikirim otomatis dalam beberapa jam.",passResent:"Laporan dikirim ulang ke emailmu",
+passSent:"Laporan lengkap sudah dikirim ke {e}. Belum ada di kotak masuk? Cek folder Spam atau Promosi, lalu tandai \"Bukan spam\".",passQueued:"Kuota email hari ini penuh. Laporanmu akan dikirim otomatis dalam beberapa jam.",passResent:"Laporan dikirim ulang ke emailmu",
 passLimit:"Laporan sudah dikirim ulang beberapa kali. Cek folder spam atau promosi di emailmu.",passReplay:"Putar ulang",passExplore:"Jelajahi kota lagi",
 passHonest:"Passport dan laporan ini menggambarkan kecenderungan dan minatmu saat ini. Bukan ukuran kemampuan dan bukan prediksi kecocokan karier.",
 pBackpack:"Ransel",pArche:"Archetype",pSpark:"Spark",pBy:"by HR Lab Hub"});
@@ -1991,7 +2013,7 @@ ncSpark:"Your Spark",ncBag:"In your backpack",
 passEyebrow:"Nexplorer Passport",passTitle:"Journey complete, {n}",passLead:"Your journey at a glance. Save it or share it.",passWait:"Printing your Passport…",
 passHint:"If the save button does nothing, press and hold the image to save it.",passSave:"Save image",passShare:"Share Passport",passSaved:"Image saved",
 passReport:"Send the report again",passReportN:"Send the report again ({n} left)",passReportNone:"Resend limit reached",
-passSent:"Your full report has been sent to {e}.",passQueued:"Today's email quota is full. Your report will be sent automatically within a few hours.",passResent:"Report sent to your email again",
+passSent:"Your full report has been sent to {e}. Not in your inbox? Check the Spam or Promotions folder and mark it \"Not spam\".",passQueued:"Today's email quota is full. Your report will be sent automatically within a few hours.",passResent:"Report sent to your email again",
 passLimit:"The report has been resent a few times already. Check your spam or promotions folder.",passReplay:"Replay",passExplore:"Explore the cities again",
 passHonest:"This Passport and report describe your current tendencies and interests. They are not a measure of ability and not a prediction of career fit.",
 pBackpack:"Backpack",pArche:"Archetype",pSpark:"Spark",pBy:"by HR Lab Hub"});
@@ -2331,7 +2353,7 @@ function passDraw(){
     c.font="500 28px "+F;c.fillStyle="#39B8A5";c.fillText("NEXPLORER PASSPORT",80,156);
     c.font="800 84px "+F;c.fillStyle="#FFFFFF";var y=passWrap(c,String(S.name||d.nexplorerName||"Nexplorer").toUpperCase(),80,262,W-160,88,2);
     // character frame
-    var fx=80,fy=y+10,fw=W-160,fh=700;c.save();passChamfer(c,fx,fy,fw,fh,26);c.fillStyle="#22334F";c.fill();c.clip();
+    var nBag=Math.min(5,(d.bag||[]).length),need=(d.interest?230:0)+58+nBag*88,fx=80,fy=y+10,fw=W-160,fh=Math.max(440,Math.min(700,H-150-80-need-fy));c.save();passChamfer(c,fx,fy,fw,fh,26);c.fillStyle="#22334F";c.fill();c.clip();
     if(pi){if(hasArt)passCover(c,pi,fx,fy,fw,fh,.3);else{var sh=fh*.82,sw=sh*pi.naturalWidth/pi.naturalHeight;var rg=c.createRadialGradient(W/2,fy+fh*.7,10,W/2,fy+fh*.7,fh*.6);rg.addColorStop(0,"rgba(57,184,165,.6)");rg.addColorStop(1,"rgba(57,184,165,0)");c.fillStyle=rg;c.fillRect(fx,fy,fw,fh);c.drawImage(pi,W/2-sw/2,fy+fh-sh-30,sw,sh)}}
     var fg=c.createLinearGradient(0,fy+fh*.55,0,fy+fh);fg.addColorStop(0,"rgba(14,22,38,0)");fg.addColorStop(1,"rgba(14,22,38,.95)");c.fillStyle=fg;c.fillRect(fx,fy,fw,fh);c.restore();
     y=fy+fh-150;
@@ -2438,6 +2460,40 @@ $("wb-other").onclick=function(){
 var wbLang0=applyLang;applyLang=function(){wbLang0();gateMode();supportSet(SUPPORT_URL);if(current==="s-welcome")$("wb-title").textContent=t("wbTitle",{n:memGet("cq_name")})};
 
 applyLang();show("s-story");
+/* =========================================================
+ * v0.11 — floating passport card + animated city stamp
+ * ========================================================= */
+Object.assign(T.id,{stampTop:"Cap kota",stampBottom:"Careerverse"});
+Object.assign(T.en,{stampTop:"City stamp",stampBottom:"Careerverse"});
+(function(){
+  var st=$("pass-stage"),card=$("pass-card"),idle;
+  function tilt(x,y){var r=card.getBoundingClientRect(),px=Math.min(1,Math.max(0,(x-r.left)/r.width)),py=Math.min(1,Math.max(0,(y-r.top)/r.height));
+    st.classList.add("tilt");card.style.setProperty("--ry",((px-.5)*24).toFixed(1)+"deg");card.style.setProperty("--rx",((.5-py)*20).toFixed(1)+"deg");card.style.setProperty("--mx",(px*100).toFixed(0)+"%");
+    clearTimeout(idle);idle=setTimeout(function(){st.classList.remove("tilt")},1400)}
+  card.addEventListener("pointermove",function(e){tilt(e.clientX,e.clientY)});
+  card.addEventListener("pointerleave",function(){clearTimeout(idle);idle=setTimeout(function(){st.classList.remove("tilt")},300)});
+  window.addEventListener("deviceorientation",function(e){
+    if(current!=="s-pass"||e.gamma==null)return;var r=card.getBoundingClientRect();
+    tilt(r.left+r.width*(.5+Math.max(-30,Math.min(30,e.gamma))/60),r.top+r.height*(.5+Math.max(-30,Math.min(30,(e.beta||45)-45))/60))});
+})();
+var STAMP_COL={C01:"#39B8A5",C02:"#C9A6FF",C03:"#F7C948",C04:"#F27D52",C05:"#E8C56A",C06:"#8FD6A0"};
+function stampFx(city){
+  var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(reduce){toast(t("mvStamp",{c:city.name}));return}
+  var o=document.createElement("div");o.className="stampfx";o.setAttribute("role","status");o.setAttribute("aria-label",t("mvStamp",{c:city.name}));
+  o.style.setProperty("--sc",STAMP_COL[city.cityId]||"#F7C948");
+  var st=document.createElement("div");st.className="st";var ring=document.createElement("div");ring.className="ring";
+  var face=document.createElement("b"),txt=document.createElement("span"),top=document.createElement("small"),nm=document.createElement("strong"),bot=document.createElement("small");
+  top.textContent=t("stampTop");nm.textContent=city.name;bot.textContent=t("stampBottom");txt.appendChild(top);txt.appendChild(nm);txt.appendChild(bot);
+  st.appendChild(face);st.appendChild(txt);o.appendChild(ring);o.appendChild(st);
+  for(var i=0;i<12;i++){var p=document.createElement("i");p.className="px";var a=i/12*Math.PI*2,dist=120+Math.random()*60;
+    p.style.setProperty("--dx",Math.round(Math.cos(a)*dist)+"px");p.style.setProperty("--dy",Math.round(Math.sin(a)*dist)+"px");p.style.setProperty("--dr",Math.round(Math.random()*360)+"deg");o.appendChild(p)}
+  document.body.appendChild(o);
+  setTimeout(function(){if(navigator.vibrate)try{navigator.vibrate(35)}catch(e){}},700);
+  function done(){if(o.parentNode)o.remove()}
+  o.addEventListener("click",done);setTimeout(done,1950);
+}
+
 window.addEventListener("load",loadArt);
 </script>
 </body>
